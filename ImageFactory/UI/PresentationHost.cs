@@ -141,10 +141,8 @@ namespace ImageFactory.UI
                 _presentationOptions = _store.Values().Cast<object>().ToList();
             }
 
-            var constructors = _activeValue.Constructors.Select(c => new InternalHost(c));
-            foreach (var constructor in constructors) { 
-                _presentationList.Data.Add(constructor);
-            }
+            IEnumerable<InternalHost> constructors = _activeValue.Constructors.Select(c => new InternalHost(c));
+            _presentationList.Data = constructors.ToList();
             if (_activeValue.HasDuration)
             {
                 var durHost = new InternalHost();
