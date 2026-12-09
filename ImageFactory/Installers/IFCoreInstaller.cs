@@ -23,7 +23,24 @@ namespace ImageFactory.Installers
             Container.BindInterfacesAndSelfTo<MetadataStore>().AsSingle();
             Container.Bind<DynamicCacheMediaLoader>().AsSingle();
             Container.Bind<PresentationStore>().AsSingle();
-            Container.BindMemoryPool<IFSprite, IFSprite.Pool>().WithInitialSize(5).FromComponentInNewPrefab(ImageTemplate());
+            // BindMemoryPool registers a non-singleton IDisposable contract, which collides with the game's own
+            // AsSingle IDisposable binding (PlatformInstaller, 1.47+). Bind the pool manually instead.
+            Container.Bind<IFactory<IFSprite>>().To<SpriteFactory>().AsSingle().WithArguments(ImageTemplate());
+            Container.Bind<IFSprite.Pool>().AsSingle().WithArguments(new MemoryPoolSettings(5, int.MaxValue, PoolExpandMethods.OneAtATime, false));
+        }
+
+        private class SpriteFactory : IFactory<IFSprite>
+        {
+            private readonly DiContainer _container;
+            private readonly IFSprite _template;
+
+            public SpriteFactory(DiContainer container, IFSprite template)
+            {
+                _container = container;
+                _template = template;
+            }
+
+            public IFSprite Create() => _container.InstantiatePrefabForComponent<IFSprite>(_template.gameObject);
         }
 
         private IFSprite ImageTemplate()
@@ -33,6 +50,7 @@ namespace ImageFactory.Installers
             SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
 
             ifc.Setup(renderer);
+            Object.DontDestroyOnLoad(root);
             root.gameObject.SetActive(false);
             return ifc;
         }
